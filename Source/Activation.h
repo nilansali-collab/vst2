@@ -9,7 +9,13 @@
 #include <CommonCrypto/CommonDigest.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>
-#include <IOKit/IOPlatformExpert.h>
+#include <IOKit/IOKitLib.h>
+#ifndef kIOPlatformUUIDKey
+#define kIOPlatformUUIDKey "IOPlatformUUID"
+#endif
+#ifndef kIOPlatformSerialNumberKey
+#define kIOPlatformSerialNumberKey "IOPlatformSerialNumber"
+#endif
 #include <Security/Security.h>
 #endif
 #include <algorithm>
