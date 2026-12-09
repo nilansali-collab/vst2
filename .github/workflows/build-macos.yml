@@ -1,0 +1,60 @@
+name: Build macOS VST3
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          cmake -S . -B build-macos \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build
+        run: cmake --build build-macos --config Release --target RiSync_VST3 --parallel
+
+      - name: Locate bundle
+        run: |
+          BUNDLE=$(find build-macos -type d -name "Aetheris.vst3" | head -n1)
+          echo "Bundle: $BUNDLE"
+          if [ -z "$BUNDLE" ]; then echo "Aetheris.vst3 not found"; find build-macos -name "*.vst3"; exit 1; fi
+          mkdir -p dist-macos
+          ditto "$BUNDLE" dist-macos/Aetheris.vst3
+          lipo -info dist-macos/Aetheris.vst3/Contents/MacOS/*
+
+      - name: Validate with pluginval (non-blocking)
+        continue-on-error: true
+        run: |
+          curl -L https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip -o pv.zip
+          unzip -q pv.zip
+          ./pluginval.app/Contents/MacOS/pluginval \
+            --strictness-level 5 --validate-in-process \
+            dist-macos/Aetheris.vst3
+
+      - name: Package zip
+        run: ditto -c -k --keepParent dist-macos/Aetheris.vst3 Aetheris-macOS-vst3.zip
+
+      - name: Build installer (.pkg)
+        run: |
+          mkdir -p pkgroot/Library/Audio/Plug-Ins/VST3
+          ditto dist-macos/Aetheris.vst3 pkgroot/Library/Audio/Plug-Ins/VST3/Aetheris.vst3
+          pkgbuild --root pkgroot \
+            --identifier com.heavencode.risync.vst3 \
+            --version 1.2.0 \
+            --install-location / \
+            Aetheris-Installer.pkg
+          ditto -c -k Aetheris-Installer.pkg Aetheris-Installer.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aetheris-macOS
+          path: |
+            Aetheris-macOS-vst3.zip
+            Aetheris-Installer.zip
